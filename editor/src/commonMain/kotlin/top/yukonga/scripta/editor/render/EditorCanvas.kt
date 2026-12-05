@@ -52,6 +52,7 @@ import top.yukonga.scripta.editor.text.BracketPair
 import top.yukonga.scripta.editor.text.TextPosition
 import top.yukonga.scripta.editor.text.TextRange
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -104,7 +105,7 @@ private fun buildTeardropPath(tipX: Float, tipY: Float, ux: Float, uy: Float, r:
         moveTo(tipX, tipY)
         lineTo(t1x, t1y)
         // 从 t1 切点起，扫过「背向尖端」的大弧 (2π − 2γ) 到另一切点，close 收回尖端 → 实心水滴。
-        arcTo(bounds, (t1 * rad2deg).toFloat(), ((2 * PI - 2 * gamma) * rad2deg).toFloat(), forceMoveTo = false)
+        arcTo(bounds, (t1 * rad2deg).toFloat(), ((TAU - 2 * gamma) * rad2deg).toFloat(), forceMoveTo = false)
         close()
     }
 }

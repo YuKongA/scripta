@@ -81,7 +81,7 @@ dependencies {
 }
 ```
 
-复合构建保住 scripta 自己的版本目录与插件集；你的 Kotlin/AGP/Compose 版本需与之对齐。库唯一的外部依赖是 `org.jetbrains.compose.foundation:foundation`。本仓库工具链：Kotlin 2.4.0、Compose Multiplatform 1.11.1、AGP 9.2.1、Gradle 9.6.1、JDK 21。
+复合构建保留 scripta 自己的版本目录与插件集。请将宿主的 Kotlin、AGP 和 Compose 版本与 [scripta 的版本目录](gradle/libs.versions.toml) 对齐。
 
 ### 最小用法
 

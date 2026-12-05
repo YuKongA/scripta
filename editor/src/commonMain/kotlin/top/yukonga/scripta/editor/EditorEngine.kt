@@ -205,11 +205,13 @@ class EditorEngine(initialText: String = "") {
     /** 当前 anchor/head 的扁平 offset 快照（撤销单元的选区端）。 */
     private fun selectionSnapshot() = SelectionState(buffer.offsetAt(anchor), buffer.offsetAt(head))
 
+    private data class ReplaceResult(val edit: TextEdit, val newCaret: TextPosition)
+
     /**
      * 执行替换并收集增量：removed 在替换前取原文，inserted 从缓冲回读——回读到的才是真正入档的文本
      * （buffer.replace 会把 CRLF 规整成 LF，直接记入参会与文档不符、重做长度错位）。
      */
-    private fun replaceCollecting(range: TextRange, text: String): Pair<TextEdit, TextPosition> {
+    private fun replaceCollecting(range: TextRange, text: String): ReplaceResult {
         val r = range.normalized()
         val start = buffer.clamp(r.start)
         val startOff = buffer.offsetAt(start)
@@ -217,7 +219,7 @@ class EditorEngine(initialText: String = "") {
         val newCaret = buffer.replace(r, text)
         val inserted = buffer.textInRange(TextRange(start, newCaret))
         markReplaceDirty(start.line, removed, inserted)
-        return TextEdit(startOff, removed, inserted) to newCaret
+        return ReplaceResult(TextEdit(startOff, removed, inserted), newCaret)
     }
 
     /** 单码点判定（含代理对）：单字符键入的合并粒度。 */
@@ -279,7 +281,7 @@ class EditorEngine(initialText: String = "") {
         val selBefore = selectionSnapshot()
         val edits = ArrayList<TextEdit>(ranges.size)
         for ((s, e) in ranges.asReversed()) {
-            val (edit, _) = replaceCollecting(TextRange(buffer.positionAt(s), buffer.positionAt(e)), replacement)
+            val edit = replaceCollecting(TextRange(buffer.positionAt(s), buffer.positionAt(e)), replacement).edit
             edits.add(edit)
         }
         composing = null
@@ -430,7 +432,7 @@ class EditorEngine(initialText: String = "") {
         }
         val applied = ArrayList<TextEdit>(edits.size)
         for ((s, e, replacement) in edits.asReversed()) { // 降序应用：前面区间的 offset 不受影响
-            val (edit, _) = replaceCollecting(TextRange(buffer.positionAt(s), buffer.positionAt(e)), replacement)
+            val edit = replaceCollecting(TextRange(buffer.positionAt(s), buffer.positionAt(e)), replacement).edit
             applied.add(edit)
         }
         composing = null
@@ -478,7 +480,7 @@ class EditorEngine(initialText: String = "") {
 
     internal fun replaceRange(range: TextRange, text: String, kind: EditKind = EditKind.Other) {
         val selBefore = selectionSnapshot()
-        val (edit, newCaret) = replaceCollecting(range, text)
+        (val edit, val newCaret) = replaceCollecting(range, text)
         composing = null
         desiredColumn = null
         collapseCaret(newCaret)
@@ -507,7 +509,7 @@ class EditorEngine(initialText: String = "") {
         val target = (composing ?: selection).normalized()
         val wasComposing = composing != null
         val selBefore = selectionSnapshot()
-        val (edit, newCaret) = replaceCollecting(target, text)
+        (val edit, val newCaret) = replaceCollecting(target, text)
         composing = null
         desiredColumn = null
         collapseCaret(cursorAfterInsert(target.start, newCursorPosition, newCaret))
@@ -601,7 +603,7 @@ class EditorEngine(initialText: String = "") {
     fun setComposingText(text: String, newCursorPosition: Int) {
         val target = (composing ?: selection).normalized()
         val selBefore = selectionSnapshot()
-        val (edit, newCaret) = replaceCollecting(target, text)
+        (val edit, val newCaret) = replaceCollecting(target, text)
         composing = if (text.isEmpty()) null else TextRange(target.start, newCaret)
         desiredColumn = null
         collapseCaret(cursorAfterInsert(target.start, newCursorPosition, newCaret))
@@ -634,8 +636,8 @@ class EditorEngine(initialText: String = "") {
         val delEnd = (selE + after.coerceAtLeast(0)).coerceAtMost(total)
         val selBefore = selectionSnapshot()
         // 先删尾段（不影响其前的 offset），再删头段。piece-tree 即时一致，无需失效索引。
-        val (tailEdit, _) = replaceCollecting(TextRange(buffer.positionAt(selE), buffer.positionAt(delEnd)), "")
-        val (headEdit, _) = replaceCollecting(TextRange(buffer.positionAt(delStart), buffer.positionAt(selS)), "")
+        val tailEdit = replaceCollecting(TextRange(buffer.positionAt(selE), buffer.positionAt(delEnd)), "").edit
+        val headEdit = replaceCollecting(TextRange(buffer.positionAt(delStart), buffer.positionAt(selS)), "").edit
         composing = null
         desiredColumn = null
         collapseCaret(buffer.positionAt(delStart))
